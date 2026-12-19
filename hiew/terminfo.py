@@ -1,13 +1,3 @@
-"""Work around old ncurses sending wide characters through the terminfo `rep` capability.
-
-ncurses 6.0 (the one macOS ships, and so the one python.org and uv Pythons use there) compresses
-a run of identical characters into "char + rep", even for non-ASCII ones. `rep` is "%p1%c...",
-and %c sends a single byte, so a run of '\u2550' (box top/bottom) is drawn as 'PPPP...' (0x2550 & 0xff).
-xterm-256color has `rep`; xterm, screen-256color and tmux-256color do not.
-
-Fix: compile a copy of the terminal's entry without `rep` into a cache directory and point
-TERMINFO at it before curses starts. Newer ncurses only uses `rep` for ASCII and is left alone.
-"""
 import os
 import re
 import subprocess
@@ -21,12 +11,10 @@ def _cache_dir():
 
 
 def _compiled(d, term):
-    # ncurses stores entries under the first letter, or its hex code on case-insensitive filesystems
     return any(os.path.isfile(os.path.join(d, sub, term)) for sub in (term[0], '%02x' % ord(term[0])))
 
 
 def drop_rep():
-    """Apply the workaround if needed; returns a function that restores TERMINFO, or None."""
     if sys.platform.startswith('win'):
         return None
     term = os.environ.get('TERM', '')
@@ -37,7 +25,7 @@ def drop_rep():
         if getattr(curses, 'ncurses_version', (99,)) >= (6, 1):
             return None
         d = _cache_dir()
-        if not _compiled(d, term):   # cached entries exist only for terminals that had `rep`
+        if not _compiled(d, term):
             src = subprocess.run(['infocmp', '-x', term], capture_output=True, text=True, check=True).stdout
             src, n = re.subn(r'(?<![^\s,])rep=[^,]*,', '', src)
             if not n:
@@ -56,7 +44,7 @@ def drop_rep():
     prev = os.environ.get('TERMINFO')
     os.environ['TERMINFO'] = d
 
-    def restore():   # ncurses has read the entry by now; child processes get the user's TERMINFO back
+    def restore():
         if prev is None:
             os.environ.pop('TERMINFO', None)
         else:
