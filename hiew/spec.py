@@ -238,6 +238,8 @@ class Hiew(App):
     # ---------------------------------------------------------- loading / saving side data
 
     def load(self, path, first=False):
+        if first:
+            self._load_side_data(os.path.abspath(path))
         App.load(self, path, first)
         if self.info.dotnet_job is not None and K.READ_TIMEOUT < 0:
             K.READ_TIMEOUT = 200            # wake up to merge the background .NET metadata
@@ -251,6 +253,10 @@ class Hiew(App):
         self.orig_times.setdefault(p, (st.st_atime, st.st_mtime))
         self.bms = {'text': [], 'hex': [], 'decode': []}
         self.bm_cur = {'text': -1, 'hex': -1, 'decode': -1}
+        if not first:
+            self._load_side_data(p)
+
+    def _load_side_data(self, p):
         self.unames, self.ucomments, self.markers = {}, {}, []
         self.meta_dirty = False
         self.markers_dirty = False
