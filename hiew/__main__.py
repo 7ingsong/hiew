@@ -56,8 +56,12 @@ def main(argv=None):
     except ImportError:
         sys.exit('curses is missing. On Windows run: pip install windows-curses')
     from .spec import Hiew
+    from .terminfo import drop_rep
+    restore_terminfo = drop_rep()   # old ncurses draws runs of '\u2550' as 'PPP...' via `rep`
 
     def run(scr):
+        if restore_terminfo:
+            restore_terminfo()
         try:
             curses.set_escdelay(25)  # novermin (Python 3.9+, guarded)
         except Exception:
